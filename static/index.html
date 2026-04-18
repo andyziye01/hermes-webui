@@ -692,6 +692,15 @@
 <script src="static/panels.js"></script>
 <script src="static/insights.js"></script>
 <script src="static/surfaces.js"></script>
+<!-- Pixel Office engine: load order matters (tile-map -> sprites -> characters -> state -> renderer -> bridge -> game-loop -> entry) -->
+<script src="static/pixel/engine/tile-map.js"></script>
+<script src="static/pixel/sprites.js"></script>
+<script src="static/pixel/engine/characters.js"></script>
+<script src="static/pixel/engine/state.js"></script>
+<script src="static/pixel/engine/renderer.js"></script>
+<script src="static/pixel/surface-bridge.js"></script>
+<script src="static/pixel/engine/game-loop.js"></script>
+<script src="static/pixel/pixel-office.js"></script>
 <script src="static/onboarding.js"></script>
 <script src="static/boot.js"></script>
 </body>

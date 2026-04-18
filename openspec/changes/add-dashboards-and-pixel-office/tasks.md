@@ -72,23 +72,23 @@
 
 ## 8. 前端：Pixel Office 引擎移植
 
-- [ ] 8.1 `static/pixel/engine/tile-map.js`：从 OpenClaw `lib/pixel-office/layout/tileMap.ts` 改写为 vanilla JS，保留 BFS 寻路 API
-- [ ] 8.2 `static/pixel/engine/state.js`：从 `engine/officeState.ts` 改写；提供 addAgent / removeAgent / setAgentState(charId, 'working'|'waiting'|'idle') / showClockBubble 等方法；**不移植** `setAgentTool()`（因为本 change 无 current_tool 数据源）
-- [ ] 8.3 `static/pixel/engine/characters.js`：从 `engine/characters.ts` 改写状态机（IDLE/WALK/TYPE）
-- [ ] 8.4 `static/pixel/engine/renderer.js`：从 `engine/renderer.ts` 改写 Canvas 2D 绘制（z-sort、精灵帧、label、气泡）
-- [ ] 8.5 `static/pixel/engine/game-loop.js`：从 `engine/gameLoop.ts` 改写 rAF 循环；加 `document.visibilityState` 暂停/恢复
-- [ ] 8.6 `static/pixel/sprites.js`：把 OpenClaw 需要的精灵 base64 常量搬运并合规注释出处（MIT）；Furniture 催化剂最小子集（desk、chair、door）
-- [ ] 8.7 引擎模块单测（pytest 用 Node subprocess 跑或纯 JS headless jsdom）：BFS 寻路、状态机转换、renderer 纯函数分支
+- [x] 8.1 `tile-map.js` vanilla port：`isWalkable` / `getWalkableTiles` / `findPath` BFS / `buildDefaultLayout` / `randomWalkableTile`（~120 行；API 与 OpenClaw `tileMap.ts` 一致）
+- [x] 8.2 `state.js` MVP 重写：`addAgentBySource / removeAgentBySource / setAgentStateBySource / update` + 8 个工位 + 门口 spawn；内部 RNG / 状态转换（working→坐工位、idle→wander、waiting→留工位加气泡）；**未包含** `setAgentTool()`（pytest 契约测试守护）
+- [x] 8.3 `characters.js`：状态机常量 + `animOffset(state, frame)` 纯函数（walk bob、type shake），供 renderer 调用
+- [x] 8.4 `renderer.js`：Canvas 2D 绘制（floor 棋盘格 + 墙顶高亮 + 桌子 + 显示器 + 角色 body/head/眼睛 + waiting 时钟气泡 + label），z-sort by y；devicePixelRatio 缩放上限 2×；整数缩放保持像素风；**不复用 OpenClaw 1254 行 spriteData.ts**，改用原子 fillRect 绘制
+- [x] 8.5 `game-loop.js`：rAF 循环 + dt 夹紧 + `document.visibilityState` 暂停/恢复
+- [x] 8.6 `sprites.js`：12 个 surface 的 body/head/accent 配色 + label；floor/wall palette；TILE_SIZE=16；未引入 base64 数据
+- [x] 8.7 `tests/test_pixel_office_frontend.py` — 11 tests：4 scaffold + 3 HTML 布线（load 顺序、canvas wrap、禁用 setAgentTool、withCredentials）+ 4 Node 子进程逻辑（BFS 含 block/不可达/同点、animOffset 三 state、office add/remove/update 不崩、bridge 8 cap + overflow +N）
 
 ## 9. 前端：Pixel Office 桥接与面板
 
-- [ ] 9.1 `static/pixel/surface-bridge.js`：实现 `syncSurfacesToOffice(surfaces, office, surfaceIdMap)`（按 surface 而非 agent，重写自 `agentBridge.ts`）；**仅映射 `state` 字段**（working/waiting/idle/offline），不读 `current_tool` / subagent 列表
-- [ ] 9.2 实现 "超过 8 surface 合并 +N 徽章角色" 逻辑
-- [ ] 9.3 `static/pixel/pixel-office.js`：面板入口，onShow 时初始化 canvas / state / loop，订阅 `/api/agent-activity/stream`；waiting 气泡 tooltip 文案 "Last message Ns ago"（复用 state 与 `last_active_ts` 计算）
-- [ ] 9.4 onHide 时销毁 canvas、停 rAF、关闭 EventSource
-- [ ] 9.5 顶部工具栏：返回按钮、缩放、暂停/恢复（**不含** 编辑布局按钮——明确在 spec 中排除）
-- [ ] 9.6 移动端（<640px）检测：fallback 到 Surface Dashboard，显示提示 toast
-- [ ] 9.7 人工 QA：多 surface 场景（开 telegram + webui 并发话），观察角色打字 / 巡游 / 时钟气泡过渡；后台 tab 暂停；SSE 断连重连；profile 切换后旧 surface 消失、新 surface 自动出现
+- [x] 9.1 `surface-bridge.js::sync(surfaces, office)`：仅读 `source` 和 `state`；offline surface 移除，live 按 `last_active_ts` 排序；pytest 契约测试确认不读 current_tool / subagents
+- [x] 9.2 `CAP = 8`；超出 surfaces 合并为单一 `__overflow__` 角色，label `+N`；少于等于 8 自动清理 overflow 角色（Node 测试覆盖）
+- [x] 9.3 `pixel-office.js::showPixelOffice()` IIFE：canvas 创建 + `OfficeState.create()` + `startGameLoop()` + `EventSource(... withCredentials)` + ResizeObserver；`snapshot` 调 bridge sync，`delta` 与现有 surface 合并后 sync
+- [x] 9.4 `hidePixelOffice()`：关 SSE、清重连定时器、停 rAF、disconnect ResizeObserver、清 canvasWrap；state 全清
+- [x] 9.5 工具栏：头部 `返回` 按钮（i18n `back`）切回 chat；**无** 编辑布局按钮（符合 pixel-office spec "不含 P2"）
+- [x] 9.6 `_isMobile()` 视口 <640px 检测：`_showMobileFallback()` 显示桌面提示并走 `showSurfaces()` 作为降级视图
+- [ ] 9.7 人工 QA：多 surface 并发消息、后台 tab 暂停、SSE 断连重连、profile 切换（留给用户回归验收）
 
 ## 10. 文档与兼容性
 
